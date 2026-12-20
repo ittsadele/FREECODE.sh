@@ -1,0 +1,47 @@
+name: Build Unsigned IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build Release app (unsigned)
+        run: |
+          xcodebuild \
+            -project Freecode.xcodeproj \
+            -scheme Freecode \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            clean build
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Freecode.app Payload/Freecode.app
+          zip -r -9 Freecode.ipa Payload
+          rm -rf Payload
+
+      - name: Upload Freecode.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Freecode-ipa
+          path: Freecode.ipa
+          retention-days: 30
